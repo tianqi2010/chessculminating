@@ -82,20 +82,22 @@ public class Board {
         boolean straight = (dRow == 0 || dCol == 0);
         boolean diagonal = (absRow == absCol);
 
-        if (type.equals("Pawn")) {
-            return isValidPawnMove(piece.getColor(), oldRow, oldCol, dRow, dCol, target);
-        } else if (type.equals("Rook")) {
-            return straight && isPathClear(oldRow, oldCol, newRow, newCol);
-        } else if (type.equals("Bishop")) {
-            return diagonal && isPathClear(oldRow, oldCol, newRow, newCol);
-        } else if (type.equals("Queen")) {
-            return (straight || diagonal) && isPathClear(oldRow, oldCol, newRow, newCol);
-        } else if (type.equals("Knight")) {
-            return (absRow == 2 && absCol == 1) || (absRow == 1 && absCol == 2);
-        } else if (type.equals("King")) {
-            return absRow <= 1 && absCol <= 1;
+        switch (type) {
+            case "Pawn":
+                return isValidPawnMove(piece.getColor(), oldRow, oldCol, dRow, dCol, target);
+            case "Rook":
+                return straight && isPathClear(oldRow, oldCol, newRow, newCol);
+            case "Bishop":
+                return diagonal && isPathClear(oldRow, oldCol, newRow, newCol);
+            case "Queen":
+                return (straight || diagonal) && isPathClear(oldRow, oldCol, newRow, newCol);
+            case "Knight":
+                return (absRow == 2 && absCol == 1) || (absRow == 1 && absCol == 2);
+            case "King":
+                return absRow <= 1 && absCol <= 1;
+            default:
+                return false;
         }
-        return false;
     }
 
     private boolean isValidPawnMove(
