@@ -26,20 +26,17 @@ public class Piece {
     }
 
     public String getSymbol() {
-        if (color.equals("White")) {
-            if (type.equals("King")) return "\u2654";
-            if (type.equals("Queen")) return "\u2655";
-            if (type.equals("Rook")) return "\u2656";
-            if (type.equals("Bishop")) return "\u2657";
-            if (type.equals("Knight")) return "\u2658";
-            if (type.equals("Pawn")) return "\u2659";
-        } else {
-            if (type.equals("King")) return "\u265A";
-            if (type.equals("Queen")) return "\u265B";
-            if (type.equals("Rook")) return "\u265C";
-            if (type.equals("Bishop")) return "\u265D";
-            if (type.equals("Knight")) return "\u265E";
-            if (type.equals("Pawn")) return "\u265F";
+        String[] types = {"King", "Queen", "Rook", "Bishop", "Knight", "Pawn"};
+        String[] white = {"\u2654", "\u2655", "\u2656", "\u2657", "\u2658", "\u2659"};
+        String[] black = {"\u265A", "\u265B", "\u265C", "\u265D", "\u265E", "\u265F"};
+
+        for (int i = 0; i < types.length; i++) {
+            if (type.equals(types[i])) {
+                if (color.equals("White")) {
+                    return white[i];
+                }
+                return black[i];
+            }
         }
         return null;
     }

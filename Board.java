@@ -4,16 +4,11 @@ public class Board {
     private String currentTurn;
 
     public Board() {
-        grid = new Piece[SIZE][SIZE];
         resetBoard();
     }
 
     public void resetBoard() {
-        for (int row = 0; row < SIZE; row++) {
-            for (int col = 0; col < SIZE; col++) {
-                grid[row][col] = null;
-            }
-        }
+        grid = new Piece[SIZE][SIZE];
 
         String[] backRank = {
             "Rook", "Knight", "Bishop", "Queen",
@@ -31,6 +26,9 @@ public class Board {
     }
 
     public Piece getPiece(int row, int col) {
+        if (!inBounds(row, col)) {
+            return null;
+        }
         return grid[row][col];
     }
 
@@ -38,117 +36,199 @@ public class Board {
         return currentTurn;
     }
 
-    public boolean isValidMove(int oldRow, int oldCol, int newRow, int newCol) {
+    private boolean inBounds(int row, int col) {
+        return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+    }
 
+    private String oppositeColor(String color) {
+        if (color.equals("White")) {
+            return "Black";
+        }
+        return "White";
+    }
+
+    public boolean isValidMove(int oldRow, int oldCol, int newRow, int newCol) {
+        return isValidMove(oldRow, oldCol, newRow, newCol, true);
+    }
+
+    private boolean isValidMove(
+        int oldRow, int oldCol, int newRow, int newCol, boolean checkTurn
+    ) {
+        if (!inBounds(oldRow, oldCol) || !inBounds(newRow, newCol)) {
+            return false;
+        }
         if (oldRow == newRow && oldCol == newCol) {
             return false;
         }
 
-        Piece movingPiece = grid[oldRow][oldCol];
-        Piece targetPiece = grid[newRow][newCol];
-        String type = movingPiece.getType();
+        Piece piece = grid[oldRow][oldCol];
+        Piece target = grid[newRow][newCol];
 
-        if (!movingPiece.getColor().equals(currentTurn)) {
+        if (piece == null) {
+            return false;
+        }
+        if (checkTurn && !piece.getColor().equals(currentTurn)) {
+            return false;
+        }
+        if (target != null && target.getColor().equals(piece.getColor())) {
             return false;
         }
 
-        if (targetPiece != null && targetPiece.getColor().equals(movingPiece.getColor())) {
-            return false;
-        }
-
+        String type = piece.getType();
         int dRow = newRow - oldRow;
         int dCol = newCol - oldCol;
         int absRow = Math.abs(dRow);
         int absCol = Math.abs(dCol);
+        boolean straight = (dRow == 0 || dCol == 0);
+        boolean diagonal = (absRow == absCol);
 
         if (type.equals("Pawn")) {
-            return isValidPawnMove(movingPiece, oldRow, oldCol, newRow, newCol, dRow, dCol, targetPiece);
-        }
-        if (type.equals("Rook")) {
-            return (dRow == 0 || dCol == 0) && isPathClear(oldRow, oldCol, newRow, newCol);
-        }
-        if (type.equals("Bishop")) {
-            return absRow == absCol && isPathClear(oldRow, oldCol, newRow, newCol);
-        }
-        if (type.equals("Queen")) {
-            return (dRow == 0 || dCol == 0 || absRow == absCol)
-                && isPathClear(oldRow, oldCol, newRow, newCol);
-        }
-        if (type.equals("Knight")) {
+            return isValidPawnMove(piece.getColor(), oldRow, oldCol, dRow, dCol, target);
+        } else if (type.equals("Rook")) {
+            return straight && isPathClear(oldRow, oldCol, newRow, newCol);
+        } else if (type.equals("Bishop")) {
+            return diagonal && isPathClear(oldRow, oldCol, newRow, newCol);
+        } else if (type.equals("Queen")) {
+            return (straight || diagonal) && isPathClear(oldRow, oldCol, newRow, newCol);
+        } else if (type.equals("Knight")) {
             return (absRow == 2 && absCol == 1) || (absRow == 1 && absCol == 2);
-        }
-        if (type.equals("King")) {
+        } else if (type.equals("King")) {
             return absRow <= 1 && absCol <= 1;
         }
-
         return false;
     }
 
     private boolean isValidPawnMove(
-        Piece pawn, int oldRow, int oldCol, int newRow, int newCol,
-        int dRow, int dCol, Piece targetPiece
+        String color, int oldRow, int oldCol, int dRow, int dCol, Piece target
     ) {
-        int direction;
-        int startRow;
-
-        if (pawn.getColor().equals("White")) {
-            direction = -1;
+        int dir = 1;
+        int startRow = 1;
+        if (color.equals("White")) {
+            dir = -1;
             startRow = 6;
-        } else {
-            direction = 1;
-            startRow = 1;
         }
 
-        if (dCol == 0 && dRow == direction) {
-            return targetPiece == null;
+        if (dCol == 0 && target == null) {
+            if (dRow == dir) {
+                return true;
+            }
+            return oldRow == startRow && dRow == 2 * dir
+                && grid[oldRow + dir][oldCol] == null;
         }
 
-        if (dCol == 0 && oldRow == startRow && dRow == 2 * direction) {
-            int middleRow = oldRow + direction;
-            return grid[middleRow][oldCol] == null && targetPiece == null;
-        }
-
-        if (Math.abs(dCol) == 1 && dRow == direction) {
-            return targetPiece != null && !targetPiece.getColor().equals(pawn.getColor());
-        }
-
-        return false;
+        return Math.abs(dCol) == 1 && dRow == dir && target != null;
     }
 
     private boolean isPathClear(int oldRow, int oldCol, int newRow, int newCol) {
-        int rowStep = (newRow > oldRow) ? 1 : (newRow < oldRow) ? -1 : 0;
-        int colStep = (newCol > oldCol) ? 1 : (newCol < oldCol) ? -1 : 0;
+        int rowStep = getStep(oldRow, newRow);
+        int colStep = getStep(oldCol, newCol);
 
-        int currentRow = oldRow + rowStep;
-        int currentCol = oldCol + colStep;
+        int row = oldRow + rowStep;
+        int col = oldCol + colStep;
 
-        while (currentRow != newRow || currentCol != newCol) {
-            if (!inBounds(currentRow, currentCol) || grid[currentRow][currentCol] != null) {
+        while (row != newRow || col != newCol) {
+            if (grid[row][col] != null) {
                 return false;
             }
-            currentRow += rowStep;
-            currentCol += colStep;
+            row += rowStep;
+            col += colStep;
+        }
+        return true;
+    }
+
+    private int getStep(int start, int end) {
+        if (end > start) return 1;
+        if (end < start) return -1;
+        return 0;
+    }
+
+    public boolean isInCheck(String color) {
+        int kingRow = -1;
+        int kingCol = -1;
+
+        for (int r = 0; r < SIZE; r++) {
+            for (int c = 0; c < SIZE; c++) {
+                Piece p = grid[r][c];
+                if (p != null && p.getColor().equals(color) && p.getType().equals("King")) {
+                    kingRow = r;
+                    kingCol = c;
+                }
+            }
         }
 
-        return true;
+        if (kingRow == -1) {
+            return false;
+        }
+
+        String opponent = oppositeColor(color);
+        for (int r = 0; r < SIZE; r++) {
+            for (int c = 0; c < SIZE; c++) {
+                Piece p = grid[r][c];
+                if (p != null && p.getColor().equals(opponent)
+                        && isValidMove(r, c, kingRow, kingCol, false)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean hasLegalMove(String color) {
+        for (int r = 0; r < SIZE; r++) {
+            for (int c = 0; c < SIZE; c++) {
+                Piece p = grid[r][c];
+                if (p != null && p.getColor().equals(color) && canPieceMoveSafely(r, c, color)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean canPieceMoveSafely(int oldRow, int oldCol, String color) {
+        for (int newRow = 0; newRow < SIZE; newRow++) {
+            for (int newCol = 0; newCol < SIZE; newCol++) {
+                if (isValidMove(oldRow, oldCol, newRow, newCol, false)
+                        && !leavesKingInCheck(oldRow, oldCol, newRow, newCol, color)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean leavesKingInCheck(int oldRow, int oldCol, int newRow, int newCol, String color) {
+        Piece moving = grid[oldRow][oldCol];
+        Piece captured = grid[newRow][newCol];
+
+        grid[newRow][newCol] = moving;
+        grid[oldRow][oldCol] = null;
+
+        boolean inCheck = isInCheck(color);
+
+        grid[oldRow][oldCol] = moving;
+        grid[newRow][newCol] = captured;
+        return inCheck;
+    }
+
+    public boolean isCheckmate(String color) {
+        return isInCheck(color) && !hasLegalMove(color);
     }
 
     public boolean movePiece(int oldRow, int oldCol, int newRow, int newCol) {
         if (!isValidMove(oldRow, oldCol, newRow, newCol)) {
             return false;
         }
+        if (leavesKingInCheck(oldRow, oldCol, newRow, newCol, currentTurn)) {
+            return false;
+        }
 
         Piece movingPiece = grid[oldRow][oldCol];
-
         grid[newRow][newCol] = movingPiece;
         grid[oldRow][oldCol] = null;
         movingPiece.setHasMoved(true);
 
-        currentTurn = currentTurn.equals("White") ? "Black" : "White";
+        currentTurn = oppositeColor(currentTurn);
         return true;
-    }
-
-    private boolean inBounds(int row, int col) {
-        return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
     }
 }

@@ -1,10 +1,10 @@
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 public class BoardPanel extends JPanel {
@@ -41,39 +41,79 @@ public class BoardPanel extends JPanel {
         int col = x / TILE_SIZE;
         int row = y / TILE_SIZE;
 
-        if (selectedRow == -1) {
-            Piece clicked = board.getPiece(row, col);
-            if (clicked != null && clicked.getColor().equals(board.getCurrentTurn())) {
-                selectedRow = row;
-                selectedCol = col;
-                window.setStatus("Selected " + clicked.getColor() + " " + clicked.getType());
-            } else {
-                window.setStatus(board.getCurrentTurn() + "'s Turn - select a " + board.getCurrentTurn() + " piece");
-            }
-        } else {
-            if (row == selectedRow && col == selectedCol) {
-                clearSelection();
-                window.setStatus(board.getCurrentTurn() + "'s Turn");
-                return;
-            }
+        if (row < 0 || row >= Board.SIZE || col < 0 || col >= Board.SIZE) {
+            return;
+        }
 
-            boolean moved = board.movePiece(selectedRow, selectedCol, row, col);
-            if (moved) {
-                clearSelection();
-                window.setStatus(board.getCurrentTurn() + "'s Turn");
-            } else {
-                Piece clicked = board.getPiece(row, col);
-                if (clicked != null && clicked.getColor().equals(board.getCurrentTurn())) {
-                    selectedRow = row;
-                    selectedCol = col;
-                    window.setStatus("Selected " + clicked.getColor() + " " + clicked.getType());
-                } else {
-                    window.setStatus("Invalid move - " + board.getCurrentTurn() + "'s Turn");
-                }
-            }
+        String turn = board.getCurrentTurn();
+
+        if (board.isCheckmate(turn)) {
+            checkGameState();
+            return;
+        }
+
+        if (row == selectedRow && col == selectedCol) {
+            clearSelection();
+            window.setStatus(turn + "'s Turn");
+            return;
+        }
+
+        if (selectedRow != -1 && board.movePiece(selectedRow, selectedCol, row, col)) {
+            clearSelection();
+            checkGameState();
+            return;
+        }
+
+        Piece clicked = board.getPiece(row, col);
+        if (clicked != null && clicked.getColor().equals(turn)) {
+            selectedRow = row;
+            selectedCol = col;
+            window.setStatus("Selected " + clicked.getColor() + " " + clicked.getType());
+        } else if (selectedRow == -1) {
+            window.setStatus(turn + "'s Turn - select a " + turn + " piece");
+        } else {
+            window.setStatus("Invalid move - " + turn + "'s Turn");
         }
 
         repaint();
+    }
+
+    private void checkGameState() {
+        String turn = board.getCurrentTurn();
+
+        if (board.isCheckmate(turn)) {
+            String winner = "White";
+            if (turn.equals("White")) {
+                winner = "Black";
+            }
+            window.setStatus("CHECKMATE! " + winner + " wins!");
+            paintImmediately(0, 0, getWidth(), getHeight());
+            showCheckmatePopup(winner);
+        } else if (board.isInCheck(turn)) {
+            window.setStatus("CHECK! " + turn + " is in check!");
+        } else {
+            window.setStatus(turn + "'s Turn");
+        }
+    }
+
+    private void showCheckmatePopup(String winner) {
+        String[] options = {"New Game", "Quit"};
+        int choice = JOptionPane.showOptionDialog(
+            this,
+            "Checkmate! " + winner + " wins!\nWhat would you like to do?",
+            "Game Over",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.INFORMATION_MESSAGE,
+            null,
+            options,
+            options[0]
+        );
+
+        if (choice == 0) {
+            window.resetGame();
+        } else if (choice == 1) {
+            System.exit(0);
+        }
     }
 
     @Override
@@ -83,10 +123,24 @@ public class BoardPanel extends JPanel {
         Color lightSquare = new Color(240, 217, 181);
         Color darkSquare = new Color(181, 136, 99);
         Color highlightColor = new Color(246, 246, 105);
+        Color checkColor = new Color(230, 60, 60);
+        Color checkBorder = new Color(140, 0, 0);
+
+        String turn = board.getCurrentTurn();
+        boolean inCheck = board.isInCheck(turn);
 
         for (int row = 0; row < Board.SIZE; row++) {
             for (int col = 0; col < Board.SIZE; col++) {
-                if (row == selectedRow && col == selectedCol) {
+                int x = col * TILE_SIZE;
+                int y = row * TILE_SIZE;
+                Piece piece = board.getPiece(row, col);
+
+                boolean isCheckedKing = inCheck && piece != null
+                    && piece.getColor().equals(turn) && piece.getType().equals("King");
+
+                if (isCheckedKing) {
+                    g.setColor(checkColor);
+                } else if (row == selectedRow && col == selectedCol) {
                     g.setColor(highlightColor);
                 } else if ((row + col) % 2 == 0) {
                     g.setColor(lightSquare);
@@ -94,11 +148,15 @@ public class BoardPanel extends JPanel {
                     g.setColor(darkSquare);
                 }
 
-                int x = col * TILE_SIZE;
-                int y = row * TILE_SIZE;
                 g.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
-                Piece piece = board.getPiece(row, col);
+                if (isCheckedKing) {
+                    g.setColor(checkBorder);
+                    for (int i = 0; i < 4; i++) {
+                        g.drawRect(x + i, y + i, TILE_SIZE - 1 - 2 * i, TILE_SIZE - 1 - 2 * i);
+                    }
+                }
+
                 if (piece != null) {
                     drawPiece(g, piece, x, y);
                 }
@@ -108,8 +166,12 @@ public class BoardPanel extends JPanel {
 
     private void drawPiece(Graphics g, Piece piece, int x, int y) {
         g.setFont(new Font("SansSerif", Font.PLAIN, 48));
-        g.setColor(piece.getColor().equals("White") ? Color.WHITE : Color.BLACK);
+        if (piece.getColor().equals("White")) {
+            g.setColor(Color.WHITE);
+        } else {
+            g.setColor(Color.BLACK);
+        }
 
         g.drawString(piece.getSymbol(), x + 16, y + 58);
-    }   
+    }
 }
